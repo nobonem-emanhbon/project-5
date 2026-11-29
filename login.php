@@ -39,11 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $now = new DateTimeImmutable();
         $is_locked = false;
+        $lockout_expired = false;
         if ($user_row && !empty($user_row['locked_until'])) {
             $locked_until = new DateTimeImmutable($user_row['locked_until']);
             if ($locked_until > $now) {
                 $is_locked = true;
-                $error = 'Too many failed attempts. Please try again after ' . $locked_until->format('H:i:s') . '.';
+                $error = 'Too many failed attempts. Please try again after ' . $locked_until->format('H:i:s T') . '.';
+            } else {
+                // Previous lockout window has expired; start a fresh attempt counter.
+                $lockout_expired = true;
             }
         }
 
@@ -65,7 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($user_row) {
-                $attempts = (int) $user_row['failed_attempts'] + 1;
+                $previous_attempts = $lockout_expired ? 0 : (int) $user_row['failed_attempts'];
+                $attempts = $previous_attempts + 1;
                 if ($attempts >= MAX_FAILED_LOGINS) {
                     $lock_time = $now->modify('+' . LOCKOUT_MINUTES . ' minutes')->format('Y-m-d H:i:s');
                     $upd = $conn->prepare('UPDATE users SET failed_attempts = ?, locked_until = ? WHERE id = ?');
@@ -93,34 +98,34 @@ $active_page      = '';
 require __DIR__ . '/header.php';
 ?>
 
-  <main>
+  <main id="main-content">
     <section class="card login-card" aria-labelledby="login-title">
-      <h1 class="card__title" id="login-title">HR Manager Login</h1>
-      <p class="application-page__intro" style="width: 100%; margin-bottom: 16px;">Sign in to review, filter, update, or delete Expressions of Interest.</p>
+      <h1 class="card__title" id="login-title" style="letter-spacing: -0.015em;">HR Manager Login</h1>
+      <p class="application-page__intro">Sign in to review, filter, update, or delete Expressions of Interest.</p>
 
 <?php if ($flash): ?>
-      <div class="message message--<?= e($flash['type']) ?>" style="width: 100%;" role="status">
+      <div class="message message--<?= e($flash['type']) ?>" role="status">
         <?= e($flash['text']) ?>
       </div>
 <?php endif; ?>
 
 <?php if ($error !== ''): ?>
-      <div class="message message--error" style="width: 100%;" role="alert">
+      <div class="message message--error" role="alert">
         <?= e($error) ?>
       </div>
 <?php endif; ?>
 
       <form method="post" action="login.php">
         <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
-        <p class="form-field" style="grid-template-columns: 1fr; gap: 6px;">
+        <p class="form-field form-field--stack">
           <label class="form-field__label" for="username">Username</label>
           <input class="form-control" type="text" id="username" name="username" value="<?= e($username_value) ?>" autocomplete="username" required>
         </p>
-        <p class="form-field" style="grid-template-columns: 1fr; gap: 6px;">
+        <p class="form-field form-field--stack">
           <label class="form-field__label" for="password">Password</label>
           <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
         </p>
-        <button class="button button--primary" type="submit" style="width: 100%; margin-top: 8px;">Sign in</button>
+        <button class="button button--primary button--full" type="submit">Sign in</button>
       </form>
     </section>
   </main>

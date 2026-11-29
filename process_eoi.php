@@ -2,8 +2,65 @@
 require_once __DIR__ . '/functions.php';
 start_secure_session();
 
+// Handle PRG confirmation view only when a fresh submission payload exists in the session.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['confirm'], $_SESSION['eoi_confirmation']) && is_array($_SESSION['eoi_confirmation'])) {
+    $confirmation = $_SESSION['eoi_confirmation'];
+    unset($_SESSION['eoi_confirmation']);
+
+    $page_title       = 'G05 Retail | Application Received';
+    $page_description = 'Confirmation of your G05 Retail Expression of Interest submission.';
+    $active_page      = 'apply';
+
+    require __DIR__ . '/header.php';
+    ?>
+
+  <main class="home-main" id="main-content">
+    <section class="card" aria-labelledby="confirm-title">
+      <h1 class="card__title" id="confirm-title" style="letter-spacing: -0.015em;">Application Submitted</h1>
+      <div class="message message--success" role="status">
+        <p><strong>Thank you, <?= e($confirmation['full_name']) ?>!</strong> Your Expression of Interest has been recorded.</p>
+        <p>Your unique EOI Reference Number is <strong>#<?= e((string) $confirmation['eoi_number']) ?></strong>.</p>
+      </div>
+      <dl class="confirm-details">
+        <div>
+          <dt><strong>Position</strong></dt>
+          <dd><?= e($confirmation['job_title']) ?> (<?= e($confirmation['job_ref']) ?>)</dd>
+        </div>
+        <div>
+          <dt><strong>Status</strong></dt>
+          <dd>New</dd>
+        </div>
+        <div>
+          <dt><strong>Email</strong></dt>
+          <dd><?= e($confirmation['email']) ?></dd>
+        </div>
+        <div>
+          <dt><strong>Phone</strong></dt>
+          <dd><?= e($confirmation['phone']) ?></dd>
+        </div>
+      </dl>
+      <p class="confirm-actions">
+        <a class="button button--primary" href="jobs.php">Back to Job Openings</a>
+        <a class="button button--secondary" href="index.php">Return Home</a>
+      </p>
+    </section>
+  </main>
+
+<?php
+    require __DIR__ . '/footer.php';
+    exit;
+}
+
 // Block direct GET access to process_eoi.php per assignment requirements.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: apply.php');
+    exit;
+}
+
+// Verify CSRF token so cross-site forged submissions are rejected.
+$submitted_token = $_POST['csrf_token'] ?? '';
+if (!csrf_is_valid($submitted_token)) {
+    $_SESSION['eoi_errors'] = ['Your session expired or the security token was invalid. Please submit the application form again.'];
     header('Location: apply.php');
     exit;
 }
@@ -73,9 +130,10 @@ if ($dob_raw === '') {
     if ($dob_obj === null) {
         $errors[] = 'Date of birth must be a valid date (dd/mm/yyyy or yyyy-mm-dd).';
     } else {
-        $today = new DateTimeImmutable('today');
-        $age = $dob_obj->diff($today)->y;
-        if ($dob_obj > $today || $age < 15 || $age > 80) {
+        $today   = new DateTimeImmutable('today');
+        $min_dob = $today->modify('-80 years');
+        $max_dob = $today->modify('-15 years');
+        if ($dob_obj > $today || $dob_obj > $max_dob || $dob_obj < $min_dob) {
             $errors[] = 'Applicant age must be between 15 and 80 years old.';
         } else {
             $dob_sql = $dob_obj->format('Y-m-d');
@@ -111,15 +169,24 @@ if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
     $errors[] = 'Please enter a valid email address.';
 }
 
-// Phone: 8 to 12 digits (spaces allowed)
-$phone_digits = preg_replace('/\s+/', '', $phone);
-if (!preg_match('/^[0-9 ]+$/', $phone) || strlen($phone_digits) < 8 || strlen($phone_digits) > 12) {
-    $errors[] = 'Phone number must contain 8 to 12 digits (spaces allowed).';
+// Phone: 8 to 12 digits (spaces allowed, collapsed so total length never exceeds DB limit)
+$phone_normalized = preg_replace('/\s+/', ' ', $phone);
+$phone_digits     = preg_replace('/\s+/', '', $phone_normalized);
+if (!preg_match('/^[0-9 ]+$/', $phone_normalized) || strlen($phone_digits) < 8 || strlen($phone_digits) > 12 || strlen($phone_normalized) > 25) {
+    $errors[] = 'Phone number must contain 8 to 12 digits (spaces allowed, maximum 25 characters total).';
+} else {
+    $phone = $phone_normalized;
 }
 
-// If "Other" skill is ticked, other_skills must be filled in.
+// If "Other" skill is ticked, other_skills must be filled in. Also guard against oversized textareas.
 if (in_array('other', $selected_skills, true) && $other_skills === '') {
     $errors[] = 'Please describe your other skills when the "Other" checkbox is selected.';
+}
+if (mb_strlen($other_skills) > 1000) {
+    $errors[] = 'Other skills description must be at most 1000 characters.';
+}
+if (mb_strlen($comments) > 2000) {
+    $errors[] = 'Position explanation must be at most 2000 characters.';
 }
 
 if ($errors) {
@@ -145,26 +212,12 @@ if ($errors) {
     exit;
 }
 
-// Sanitise values before inserting into MySQL using a prepared statement.
+// Store clean sanitised UTF-8 values via prepared statements; HTML escaping happens on output via e().
 $skills_labels = [];
 foreach ($selected_skills as $skill_key) {
     $skills_labels[] = $allowed_skills[$skill_key];
 }
 $skills_text = implode(', ', $skills_labels);
-
-$clean_job_ref      = html_clean($job_ref);
-$clean_first_name   = html_clean($first_name);
-$clean_last_name    = html_clean($last_name);
-$clean_gender       = html_clean($gender);
-$clean_street       = html_clean($street);
-$clean_suburb       = html_clean($suburb);
-$clean_state        = html_clean($state);
-$clean_postcode     = html_clean($postcode);
-$clean_email        = html_clean($email);
-$clean_phone        = html_clean($phone);
-$clean_skills       = html_clean($skills_text);
-$clean_other_skills = html_clean($other_skills);
-$clean_comments     = html_clean($comments);
 
 $stmt = $conn->prepare(
     'INSERT INTO eoi (
@@ -174,20 +227,20 @@ $stmt = $conn->prepare(
 );
 $stmt->bind_param(
     'ssssssssssssss',
-    $clean_job_ref,
-    $clean_first_name,
-    $clean_last_name,
+    $job_ref,
+    $first_name,
+    $last_name,
     $dob_sql,
-    $clean_gender,
-    $clean_street,
-    $clean_suburb,
-    $clean_state,
-    $clean_postcode,
-    $clean_email,
-    $clean_phone,
-    $clean_skills,
-    $clean_other_skills,
-    $clean_comments
+    $gender,
+    $street,
+    $suburb,
+    $state,
+    $postcode,
+    $email,
+    $phone,
+    $skills_text,
+    $other_skills,
+    $comments
 );
 $stmt->execute();
 $eoi_number = (int) $conn->insert_id;
@@ -196,43 +249,14 @@ $stmt->close();
 $job_title = $valid_jobs[$job_ref] ?? $job_ref;
 $conn->close();
 
-$page_title       = 'G05 Retail | Application Received';
-$page_description = 'Confirmation of your G05 Retail Expression of Interest submission.';
-$active_page      = 'apply';
-
-require __DIR__ . '/header.php';
-?>
-
-  <main class="home-main">
-    <section class="card" aria-labelledby="confirm-title">
-      <h1 class="card__title" id="confirm-title">Application Submitted</h1>
-      <div class="message message--success" role="status">
-        <p><strong>Thank you, <?= e($first_name . ' ' . $last_name) ?>!</strong> Your Expression of Interest has been recorded.</p>
-        <p style="margin-bottom: 0;">Your unique EOI Reference Number is <strong>#<?= e((string) $eoi_number) ?></strong>.</p>
-      </div>
-      <dl class="job-card__details" style="margin-top: 16px;">
-        <div>
-          <dt><strong>Position</strong></dt>
-          <dd style="margin-left: 0;"><?= e($job_title) ?> (<?= e($job_ref) ?>)</dd>
-        </div>
-        <div>
-          <dt><strong>Status</strong></dt>
-          <dd style="margin-left: 0;">New</dd>
-        </div>
-        <div>
-          <dt><strong>Email</strong></dt>
-          <dd style="margin-left: 0;"><?= e($email) ?></dd>
-        </div>
-        <div>
-          <dt><strong>Phone</strong></dt>
-          <dd style="margin-left: 0;"><?= e($phone) ?></dd>
-        </div>
-      </dl>
-      <p style="margin-top: 20px; margin-bottom: 0;">
-        <a class="button button--primary" href="jobs.php">Back to Job Openings</a>
-        <a class="button button--secondary" href="index.php">Return Home</a>
-      </p>
-    </section>
-  </main>
-
-<?php require __DIR__ . '/footer.php'; ?>
+// Use Post/Redirect/Get so refreshing the confirmation page never creates duplicate EOIs.
+$_SESSION['eoi_confirmation'] = [
+    'eoi_number' => $eoi_number,
+    'full_name'  => $first_name . ' ' . $last_name,
+    'job_title'  => $job_title,
+    'job_ref'    => $job_ref,
+    'email'      => $email,
+    'phone'      => $phone,
+];
+header('Location: process_eoi.php?confirm=1');
+exit;

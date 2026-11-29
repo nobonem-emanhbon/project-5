@@ -12,10 +12,13 @@ Group 5 dynamic recruitment web application built with modular PHP and MySQL (XA
 2. Connection settings are configured in `settings.php` (`host: localhost`, `user: root`, `pwd: ""`, `sql_db: g05_retail`).
 3. Visit `http://localhost/project-5/index.php` — the database and all four tables (`jobs`, `about`, `eoi`, `users`) are created and seeded automatically on first load.
 
-## Key Pages
-- `index.php` — Home page, store hours, and job search bar.
-- `jobs.php` — Dynamic job openings loaded from MySQL (`jobs` table) with live keyword search.
-- `benefits.php` — Employee benefits and career pathway.
-- `apply.php` & `process_eoi.php` — Job application form with full server-side validation, sanitisation, prepared statements, and direct-access protection.
-- `aboutus.php` — Group member profiles, Part 1 & Part 2 contributions, and Fun Facts loaded from MySQL (`about` table).
-- `login.php`, `logout.php`, `manage.php` — HR Manager portal (default login: `admin` / `admin`) to list, filter, sort, update status, and delete EOIs by job reference.
+## Key Pages & Architecture
+- `style.css` — Single unified, responsive, accessible external stylesheet (automatically cache-busted in `header.php`).
+- `header.php` & `footer.php` — Modular shared layout templates with skip-to-content accessibility link.
+- `settings.php` & `functions.php` — Database connection (`pwd: ""`), auto-migration & seeding, CSRF protection, session timeout, and validation helpers.
+- `index.php` — Home page with CSS background graphic, store hours table, and job search bar.
+- `jobs.php` — Dynamic job openings loaded from MySQL (`jobs` table) with full-field escaped keyword search and floated 25% `How to apply` sidebar.
+- `benefits.php` — Employee benefits and career growth pathway.
+- `apply.php` & `process_eoi.php` — Job application form with CSRF protection, PRG confirmation flow, full server-side validation (including official Australia Post state-postcode ranges), prepared statements, and direct-access protection.
+- `aboutus.php` — Group member profiles, Student IDs, class schedule, `<figure>` team photo (`group-photo.jpg`), Part 1 & Part 2 contributions, and Fun Facts loaded from MySQL (`about` table).
+- `login.php`, `logout.php`, `manage.php` — HR Manager portal (default seeded login when `users` is empty: `admin` / `admin`) with brute-force lockout protection, CSRF-protected POST logout, and full EOI listing, filtering, sorting, status updating, and deletion by job reference.

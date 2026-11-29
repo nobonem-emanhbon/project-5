@@ -9,19 +9,22 @@ $search_query = isset($_GET['q']) ? tidy_input($_GET['q']) : '';
 $jobs = [];
 
 if ($search_query !== '') {
-    $like = '%' . $search_query . '%';
+    $like = '%' . escape_like($search_query) . '%';
     $stmt = $conn->prepare(
-        'SELECT reference, title, image, image_alt, employment_type, summary, salary, reports_to, responsibilities, essential, preferred
+        "SELECT reference, title, image, image_alt, employment_type, summary, salary, reports_to, responsibilities, essential, preferred
          FROM jobs
-         WHERE reference LIKE ?
-            OR title LIKE ?
-            OR employment_type LIKE ?
-            OR summary LIKE ?
-            OR responsibilities LIKE ?
-            OR essential LIKE ?
-         ORDER BY reference'
+         WHERE reference LIKE ? ESCAPE '\\\\'
+            OR title LIKE ? ESCAPE '\\\\'
+            OR employment_type LIKE ? ESCAPE '\\\\'
+            OR summary LIKE ? ESCAPE '\\\\'
+            OR salary LIKE ? ESCAPE '\\\\'
+            OR reports_to LIKE ? ESCAPE '\\\\'
+            OR responsibilities LIKE ? ESCAPE '\\\\'
+            OR essential LIKE ? ESCAPE '\\\\'
+            OR preferred LIKE ? ESCAPE '\\\\'
+         ORDER BY reference"
     );
-    $stmt->bind_param('ssssss', $like, $like, $like, $like, $like, $like);
+    $stmt->bind_param('sssssssss', $like, $like, $like, $like, $like, $like, $like, $like, $like);
     $stmt->execute();
     $result = $stmt->get_result();
     while ($row = $result->fetch_assoc()) {
@@ -44,15 +47,15 @@ $conn->close();
 $page_title       = 'G05 Retail | Current Job Openings';
 $page_description = 'Explore current job openings at G05 Retail loaded dynamically from our database, with search filtering.';
 $active_page      = 'jobs';
-$page_stylesheets = ['style.css', 'jobs.css'];
+$page_stylesheets = ['style.css'];
 
 require __DIR__ . '/header.php';
 ?>
 
-  <main class="home-main jobs-main">
+  <main class="home-main jobs-main" id="main-content">
     <section class="page-intro" aria-labelledby="page-title">
       <p class="eyebrow">Careers at G05 Retail</p>
-      <h1 class="page-intro__title" id="page-title">Current Job Openings</h1>
+      <h1 class="page-intro__title" id="page-title" style="letter-spacing: -0.02em;">Current Job Openings</h1>
       <p class="page-intro__copy">Join a team focused on helpful service, dependable store operations, and a positive experience for every customer. Review the roles below and follow the application instructions to be considered.</p>
     </section>
 
@@ -68,6 +71,17 @@ require __DIR__ . '/header.php';
     </form>
 
     <div class="jobs-layout">
+      <aside class="application-aside" id="how-to-apply" aria-labelledby="apply-help-title">
+        <h2 class="application-aside__title" id="apply-help-title">How to apply</h2>
+        <p class="application-aside__copy">Submit the application form and enter the matching five-character reference number in its job reference number field.</p>
+        <ul class="application-aside__list">
+          <li>Staff discount on eligible purchases</li>
+          <li>Flexible rosters for suitable roles</li>
+          <li>On-the-job learning and training</li>
+        </ul>
+        <a class="button button--primary button--full" href="apply.php">Apply for a role</a>
+      </aside>
+
       <div class="job-listings">
 <?php if (!$jobs): ?>
         <section class="card" aria-live="polite">
@@ -84,7 +98,7 @@ require __DIR__ . '/header.php';
 ?>
         <section class="job-card card" id="job-<?= e($ref_id) ?>" aria-labelledby="job-title-<?= e($ref_id) ?>">
           <article class="job-card__article">
-            <img class="job-card__image" src="<?= e(image_url($job['image'], $job['title'])) ?>" alt="<?= e($job['image_alt']) ?>" width="500" height="320" style="max-width: 100%; height: auto; border-radius: 8px; margin-bottom: 16px;">
+            <img class="job-card__image" src="<?= e(image_url($job['image'], $job['title'])) ?>" alt="<?= e($job['image_alt']) ?>" width="500" height="320">
             <div class="job-card__heading">
               <div class="job-card__badges">
                 <span class="badge badge--reference">Ref: <?= e($job['reference']) ?></span>
@@ -133,7 +147,7 @@ require __DIR__ . '/header.php';
               </section>
             </div>
 
-            <p style="margin-top: 20px; margin-bottom: 0;">
+            <p class="job-card__cta">
               <a class="button button--primary" href="apply.php?job=<?= rawurlencode($job['reference']) ?>">Apply for <?= e($job['title']) ?></a>
             </p>
           </article>
@@ -141,17 +155,6 @@ require __DIR__ . '/header.php';
 <?php endforeach; ?>
 <?php endif; ?>
       </div>
-
-      <aside class="application-aside notice" id="about" aria-labelledby="apply-help-title" style="width: 100%; margin-top: 0;">
-        <h2 class="application-aside__title" id="apply-help-title">How to apply</h2>
-        <p class="application-aside__copy">Submit the application form and enter the matching five-character reference number in its job reference number field.</p>
-        <ul class="application-aside__list">
-          <li>Staff discount on eligible purchases</li>
-          <li>Flexible rosters for suitable roles</li>
-          <li>On-the-job learning and training</li>
-        </ul>
-        <a class="button button--primary" href="apply.php">Apply for a role</a>
-      </aside>
     </div>
   </main>
 

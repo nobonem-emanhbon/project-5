@@ -8,10 +8,11 @@
  *   $active_page      (string)   Key for active nav item ('home', 'jobs', 'benefits', 'apply', 'about')
  *   $page_stylesheets (string[]) Ordered list of CSS files to load in <head>
  */
-$page_title       = $page_title ?? 'G05 Retail';
-$page_description = $page_description ?? 'Shop thoughtfully at G05 Retail and explore careers built around great customer service.';
-$active_page      = $active_page ?? '';
-$page_stylesheets = $page_stylesheets ?? ['style.css'];
+$page_title        = $page_title ?? 'G05 Retail';
+$page_description  = $page_description ?? 'Shop thoughtfully at G05 Retail and explore careers built around great customer service.';
+$active_page       = $active_page ?? '';
+$page_stylesheets  = $page_stylesheets ?? ['style.css'];
+$page_embedded_css = $page_embedded_css ?? '.site-nav__link--active { text-decoration: underline; text-underline-offset: 6px; }';
 
 // Single contact address shared between header.php and footer.php so links never drift apart.
 $contact_email = 'booking@G05.com';
@@ -31,11 +32,18 @@ $nav_links = [
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="<?= htmlspecialchars($page_description, ENT_QUOTES, 'UTF-8') ?>">
   <title><?= htmlspecialchars($page_title, ENT_QUOTES, 'UTF-8') ?></title>
-<?php foreach ($page_stylesheets as $stylesheet): ?>
-  <link rel="stylesheet" href="<?= htmlspecialchars($stylesheet, ENT_QUOTES, 'UTF-8') ?>">
+<?php foreach ($page_stylesheets as $stylesheet):
+    $css_path = __DIR__ . '/' . ltrim($stylesheet, '/');
+    $css_href = is_file($css_path) ? $stylesheet . '?v=' . filemtime($css_path) : $stylesheet;
+?>
+  <link rel="stylesheet" href="<?= htmlspecialchars($css_href, ENT_QUOTES, 'UTF-8') ?>">
 <?php endforeach; ?>
+  <style>
+    <?= $page_embedded_css . "\n" ?>
+  </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <a class="site-brand" href="index.php" aria-label="G05 Retail home"<?= ($active_page === 'home') ? ' aria-current="page"' : '' ?>>
       <svg class="site-brand__mark" role="img" aria-labelledby="brand-title" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">

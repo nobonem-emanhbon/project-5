@@ -10,18 +10,19 @@
 
 require_once __DIR__ . '/settings.php';
 
+// Ensure PHP date/time functions align with local server & MySQL timestamps.
+date_default_timezone_set('Asia/Ho_Chi_Minh');
+
 /* ------------------------------------------------------------------
  * Small output / input helpers
  * ------------------------------------------------------------------ */
 
 /**
- * Escape text for HTML output.
- * double_encode is false because values saved by process_eoi.php are already escaped,
- * and we don't want "O&#039;Brien" to show up on screen.
+ * Escape text safely for HTML output.
  */
 function e($value): string
 {
-    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 /**
@@ -60,16 +61,23 @@ function image_url(string $stored, string $label = 'Image'): string
     return 'data:image/svg+xml;base64,' . base64_encode($svg);
 }
 
-/** Trim and strip slashes. Used first so validation looks at what the person actually typed. */
+/** Trim leading/trailing whitespace and strip ASCII control characters (except newlines). */
 function tidy_input($value): string
 {
     if (!is_string($value)) {
         return '';
     }
-    return trim(stripslashes($value));
+    $cleaned = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value);
+    return trim($cleaned === null ? $value : $cleaned);
 }
 
-/** Escape HTML for storage (the "sanitising" step the brief asks for). */
+/** Escape SQL LIKE wildcards (%, _, \) so user searches match literal text. */
+function escape_like(string $value): string
+{
+    return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+}
+
+/** Escape HTML for output/display contexts. */
 function html_clean(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -202,8 +210,7 @@ function create_jobs_table(mysqli $conn): void
 
 function create_eoi_table(mysqli $conn): void
 {
-    // One column per field on the apply form, plus status. The text columns are wider than the
-    // form limits because values are HTML-escaped before saving (an apostrophe becomes &#039;).
+    // One column per field on the apply form, plus status and submission timestamp.
     $conn->query("CREATE TABLE IF NOT EXISTS eoi (
         EOInumber   INT UNSIGNED  NOT NULL AUTO_INCREMENT PRIMARY KEY,
         job_ref     CHAR(5)       NOT NULL,
@@ -216,7 +223,7 @@ function create_eoi_table(mysqli $conn): void
         state       VARCHAR(3)    NOT NULL,
         postcode    CHAR(4)       NOT NULL,
         email       VARCHAR(320)  NOT NULL,
-        phone       VARCHAR(20)   NOT NULL,
+        phone       VARCHAR(30)   NOT NULL,
         skills      VARCHAR(255)  NOT NULL DEFAULT '',
         other_skills TEXT         NOT NULL,
         comments    TEXT          NOT NULL,
@@ -224,6 +231,12 @@ function create_eoi_table(mysqli $conn): void
         created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_job_ref (job_ref)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Upgrade existing installations where phone was VARCHAR(20) to prevent silent truncation.
+    $col = $conn->query("SHOW COLUMNS FROM eoi LIKE 'phone'")->fetch_assoc();
+    if ($col && stripos((string) $col['Type'], 'varchar(20)') !== false) {
+        $conn->query("ALTER TABLE eoi MODIFY COLUMN phone VARCHAR(30) NOT NULL");
+    }
 }
 
 function create_users_table(mysqli $conn): void
@@ -238,16 +251,10 @@ function create_users_table(mysqli $conn): void
         locked_until    DATETIME      NULL DEFAULT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    $stmt = $conn->prepare('SELECT COUNT(*) AS total FROM users WHERE username = ?');
-    $name = 'admin';
-    $stmt->bind_param('s', $name);
-    $stmt->execute();
-    $found = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if ((int) $found['total'] === 0) {
-        // admin / admin is only here because the marker needs a way in.
-        // On a real site you would change this password straight away.
+    // Only seed the default admin account when no users exist yet.
+    $total = $conn->query('SELECT COUNT(*) AS total FROM users')->fetch_assoc();
+    if ((int) $total['total'] === 0) {
+        $name = 'admin';
         $hash = password_hash('admin', PASSWORD_DEFAULT);
         $stmt = $conn->prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)');
         $stmt->bind_param('ss', $name, $hash);
@@ -261,6 +268,7 @@ function create_about_table(mysqli $conn): void
     $conn->query("CREATE TABLE IF NOT EXISTS about (
         id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         member_name   VARCHAR(100) NOT NULL,
+        student_id    VARCHAR(20)  NOT NULL DEFAULT '',
         photo         VARCHAR(100) NOT NULL,
         part1_work    TEXT         NOT NULL,
         part2_work    TEXT         NOT NULL,
@@ -271,20 +279,31 @@ function create_about_table(mysqli $conn): void
         sort_order    TINYINT UNSIGNED NOT NULL DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+    // Upgrade existing installations where student_id was not yet present.
+    $sid_col = $conn->query("SHOW COLUMNS FROM about LIKE 'student_id'")->fetch_assoc();
+    if (!$sid_col) {
+        $conn->query("ALTER TABLE about ADD COLUMN student_id VARCHAR(20) NOT NULL DEFAULT '' AFTER member_name");
+        $default_ids = [
+            'Cù Nguyễn Huy Minh' => '106721899',
+            'Nguyễn Đình An'     => '105500002',
+            'Lê Đắc Phúc'        => '105500003',
+        ];
+        $upd = $conn->prepare("UPDATE about SET student_id = ? WHERE member_name = ? AND student_id = ''");
+        foreach ($default_ids as $m_name => $m_id) {
+            $upd->bind_param('ss', $m_id, $m_name);
+            $upd->execute();
+        }
+        $upd->close();
+    }
+
     $count = $conn->query('SELECT COUNT(*) AS total FROM about')->fetch_assoc();
     if ((int) $count['total'] > 0) {
         return;
     }
 
-    /*
-     * EDIT THESE ROWS to match who really did what.
-     * Part 1 contributions come from the Part 1 About page. The Part 2 lines are a
-     * draft that follows each person's Part 1 area, so please check them with the group.
-     * Each line (one per line) becomes a bullet on the About page.
-     */
     $members = [
         [
-            'Cù Nguyễn Huy Minh', 'CuNguyenHuyMinh.jpg',
+            'Cù Nguyễn Huy Minh', '106721899', 'CuNguyenHuyMinh.jpg',
             "Team leader, Index page, job page and Layout",
             "Team leader, shared PHP templates (header.php, footer.php), and database-driven Index & Jobs pages with search",
             'Một cây làm chẳng nên non, ba cây chụm lại nên hòn núi cao.',
@@ -292,7 +311,7 @@ function create_about_table(mysqli $conn): void
             'Game developer', 'Energy drink', 1,
         ],
         [
-            'Nguyễn Đình An', 'NguyenDinhAn.jpg',
+            'Nguyễn Đình An', '105500002', 'NguyenDinhAn.jpg',
             "About page, benefits page",
             "Database-driven About page (aboutus.php), Benefits page (benefits.php), and HR manager login & management portal (login.php, manage.php)",
             'Không có gì quý hơn độc lập, tự do.',
@@ -300,7 +319,7 @@ function create_about_table(mysqli $conn): void
             'Game & Web developer', 'Mint candy', 2,
         ],
         [
-            'Lê Đắc Phúc', 'Ledacphuc.jpg',
+            'Lê Đắc Phúc', '105500003', 'Ledacphuc.jpg',
             "Apply page, final touches of the GUI",
             "Database-backed Apply page (apply.php), EOI table and server-side validation (process_eoi.php), and final GUI touches",
             'Học đi đôi với hành.',
@@ -309,10 +328,10 @@ function create_about_table(mysqli $conn): void
         ],
     ];
 
-    $stmt = $conn->prepare('INSERT INTO about (member_name, photo, part1_work, part2_work, quote_vi, quote_en, dream_job, coding_snack, sort_order)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $conn->prepare('INSERT INTO about (member_name, student_id, photo, part1_work, part2_work, quote_vi, quote_en, dream_job, coding_snack, sort_order)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     foreach ($members as $m) {
-        $stmt->bind_param('ssssssssi', $m[0], $m[1], $m[2], $m[3], $m[4], $m[5], $m[6], $m[7], $m[8]);
+        $stmt->bind_param('sssssssssi', $m[0], $m[1], $m[2], $m[3], $m[4], $m[5], $m[6], $m[7], $m[8], $m[9]);
         $stmt->execute();
     }
     $stmt->close();
@@ -393,6 +412,7 @@ function is_logged_in(): bool
         return false;
     }
     if (isset($_SESSION['last_activity']) && time() - $_SESSION['last_activity'] > SESSION_IDLE_LIMIT) {
+        session_unset();
         return false;
     }
     $_SESSION['last_activity'] = time();
@@ -437,29 +457,38 @@ function skill_options(): array
     ];
 }
 
-/** Check that a 4-digit Australian postcode starts with a valid digit for the chosen state. */
+/**
+ * Check that a 4-digit Australian postcode falls within the official numeric ranges
+ * allocated by Australia Post for the chosen state or territory.
+ */
 function postcode_matches_state(string $state, string $postcode): bool
 {
     if (!preg_match('/^\d{4}$/', $postcode)) {
         return false;
     }
 
-    $prefixes = [
-        'VIC' => ['3', '8'],
-        'NSW' => ['1', '2'],
-        'QLD' => ['4', '9'],
-        'NT'  => ['0'],
-        'WA'  => ['6'],
-        'SA'  => ['5'],
-        'TAS' => ['7'],
-        'ACT' => ['0'],
+    $code = (int) $postcode;
+    $ranges = [
+        'VIC' => [[3000, 3999], [8000, 8999]],
+        'NSW' => [[1000, 1999], [2000, 2599], [2619, 2899], [2921, 2999]],
+        'QLD' => [[4000, 4999], [9000, 9999]],
+        'NT'  => [[800, 999]],
+        'WA'  => [[6000, 6797], [6800, 6999]],
+        'SA'  => [[5000, 5799], [5800, 5999]],
+        'TAS' => [[7000, 7799], [7800, 7999]],
+        'ACT' => [[200, 299], [2600, 2618], [2900, 2920]],
     ];
 
-    if (!isset($prefixes[$state])) {
+    if (!isset($ranges[$state])) {
         return false;
     }
 
-    return in_array($postcode[0], $prefixes[$state], true);
+    foreach ($ranges[$state] as [$min, $max]) {
+        if ($code >= $min && $code <= $max) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Allowed EOI workflow statuses for manage.php. */

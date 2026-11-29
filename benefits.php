@@ -1,18 +1,18 @@
 <?php
-// Load style.css followed by benefits.css so the shared header/footer and page-specific cards both style properly.
+// Load unified style.css so shared header, footer, and benefits components stay consistent.
 $page_title       = 'G05 Retail | Benefits';
 $page_description = 'Discover employee benefits, flexible rosters, staff discounts, and career growth pathways at G05 Retail.';
 $active_page      = 'benefits';
-$page_stylesheets = ['style.css', 'benefits.css'];
+$page_stylesheets = ['style.css'];
 
 require __DIR__ . '/header.php';
 ?>
 
-  <main>
-    <section class="card hero" aria-labelledby="page-title">
+  <main class="benefits-main" id="main-content">
+    <section class="card benefits-hero" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">Careers at G05 Retail</p>
-        <h1 id="page-title">Benefits</h1>
+        <h1 id="page-title" style="letter-spacing: -0.02em;">Benefits</h1>
         <p class="lede">
           We're a neighbourhood retail store that looks after its team as well as its customers.
           Here's what you can expect when you join G05 Retail.
@@ -47,7 +47,7 @@ require __DIR__ . '/header.php';
 
     <section class="card" aria-labelledby="benefits-title">
       <h2 id="benefits-title">Benefits of working with us</h2>
-      <div class="benefits">
+      <div class="benefits-grid">
         <article class="benefit">
           <div class="icon" aria-hidden="true">%</div>
           <h3>Staff discount</h3>
@@ -133,11 +133,13 @@ require __DIR__ . '/header.php';
       </div>
     </section>
 
-    <section class="card cta" aria-labelledby="cta-title">
+    <section class="card benefits-cta" aria-labelledby="cta-title">
       <h2 id="cta-title">Ready to join the team?</h2>
       <p>Browse our current openings, then apply using the job reference number.</p>
-      <a class="btn" href="jobs.php">View job openings</a>
-      <a class="btn secondary" href="apply.php">Apply now</a>
+      <div class="benefits-cta__actions">
+        <a class="button button--primary" href="jobs.php">View job openings</a>
+        <a class="button button--secondary" href="apply.php">Apply now</a>
+      </div>
     </section>
   </main>
 

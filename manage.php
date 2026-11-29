@@ -27,11 +27,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $new_status = tidy_input($_POST['status'] ?? '');
 
         if ($eoi_number > 0 && in_array($new_status, $status_options, true)) {
-            $stmt = $conn->prepare('UPDATE eoi SET status = ? WHERE EOInumber = ?');
-            $stmt->bind_param('si', $new_status, $eoi_number);
-            $stmt->execute();
-            $stmt->close();
-            flash_set('success', "Updated EOI #{$eoi_number} status to {$new_status}.");
+            $check = $conn->prepare('SELECT status FROM eoi WHERE EOInumber = ?');
+            $check->bind_param('i', $eoi_number);
+            $check->execute();
+            $existing = $check->get_result()->fetch_assoc();
+            $check->close();
+
+            if (!$existing) {
+                flash_set('error', "EOI #{$eoi_number} does not exist.");
+            } elseif ($existing['status'] === $new_status) {
+                flash_set('success', "EOI #{$eoi_number} status is already {$new_status}.");
+            } else {
+                $stmt = $conn->prepare('UPDATE eoi SET status = ? WHERE EOInumber = ?');
+                $stmt->bind_param('si', $new_status, $eoi_number);
+                $stmt->execute();
+                $stmt->close();
+                flash_set('success', "Updated EOI #{$eoi_number} status to {$new_status}.");
+            }
         } else {
             flash_set('error', 'Could not update EOI status: invalid EOI number or status.');
         }
@@ -50,9 +62,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $conn->close();
-    $redirect_query = isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== ''
-        ? '?' . $_SERVER['QUERY_STRING']
-        : '';
+    $allowed_redirect_params = [];
+    foreach (['job_ref', 'first_name', 'last_name', 'sort_by', 'sort_dir'] as $key) {
+        if (isset($_GET[$key]) && is_string($_GET[$key]) && $_GET[$key] !== '') {
+            $allowed_redirect_params[$key] = $_GET[$key];
+        }
+    }
+    $redirect_query = $allowed_redirect_params ? '?' . http_build_query($allowed_redirect_params) : '';
     header('Location: manage.php' . $redirect_query);
     exit;
 }
@@ -86,14 +102,24 @@ if ($filter_job_ref !== '') {
     $types          .= 's';
 }
 if ($filter_first_name !== '') {
-    $where_clauses[] = 'first_name LIKE ?';
-    $params[]        = '%' . $filter_first_name . '%';
+    $where_clauses[] = "first_name LIKE ? ESCAPE '\\\\'";
+    $params[]        = '%' . escape_like($filter_first_name) . '%';
     $types          .= 's';
 }
 if ($filter_last_name !== '') {
-    $where_clauses[] = 'last_name LIKE ?';
-    $params[]        = '%' . $filter_last_name . '%';
+    $where_clauses[] = "last_name LIKE ? ESCAPE '\\\\'";
+    $params[]        = '%' . escape_like($filter_last_name) . '%';
     $types          .= 's';
+}
+
+// Include any job references that exist in eoi even if the job was later removed from jobs.
+$delete_job_options = $job_options;
+$ref_res = $conn->query('SELECT DISTINCT job_ref FROM eoi ORDER BY job_ref');
+while ($ref_row = $ref_res->fetch_assoc()) {
+    $ref_code = $ref_row['job_ref'];
+    if (!isset($delete_job_options[$ref_code])) {
+        $delete_job_options[$ref_code] = 'Archived position';
+    }
 }
 
 $sql = 'SELECT EOInumber, job_ref, first_name, last_name, dob, gender, street, suburb, state, postcode, email, phone, skills, other_skills, comments, status, created_at FROM eoi';
@@ -117,13 +143,16 @@ $conn->close();
 
 $flash = flash_take();
 $token = csrf_token();
-$current_query_string = http_build_query([
+$active_query_params = array_filter([
     'job_ref'    => $filter_job_ref,
     'first_name' => $filter_first_name,
     'last_name'  => $filter_last_name,
-    'sort_by'    => $order_column,
-    'sort_dir'   => $order_dir,
-]);
+    'sort_by'    => $order_column !== 'EOInumber' ? $order_column : '',
+    'sort_dir'   => $order_dir !== 'DESC' ? $order_dir : '',
+], static function ($v) {
+    return $v !== '';
+});
+$post_action_url = 'manage.php' . ($active_query_params ? '?' . http_build_query($active_query_params) : '');
 
 $page_title       = 'G05 Retail | HR Manager';
 $page_description = 'Manage, filter, sort, update, and delete G05 Retail Expressions of Interest.';
@@ -132,15 +161,18 @@ $active_page      = '';
 require __DIR__ . '/header.php';
 ?>
 
-  <main class="home-main">
+  <main class="home-main" id="main-content">
     <div class="manage-toolbar">
       <div>
-        <p class="eyebrow" style="margin-bottom: 4px;">HR Administration</p>
-        <h1 style="margin-bottom: 0;">Manage Expressions of Interest</h1>
+        <p class="eyebrow manage-toolbar__eyebrow">HR Administration</p>
+        <h1 class="manage-toolbar__title" style="letter-spacing: -0.02em;">Manage Expressions of Interest</h1>
       </div>
       <div class="manage-inline-form">
         <span>Signed in as <strong><?= e($_SESSION['username'] ?? 'admin') ?></strong></span>
-        <a class="button button--secondary button--small" href="logout.php">Log out</a>
+        <form method="post" action="logout.php">
+          <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
+          <button class="button button--secondary button--small" type="submit">Log out</button>
+        </form>
       </div>
     </div>
 
@@ -154,7 +186,7 @@ require __DIR__ . '/header.php';
       <section class="card" aria-labelledby="filter-title">
         <h2 class="card__title" id="filter-title">Filter &amp; Sort EOIs</h2>
         <form method="get" action="manage.php">
-          <p class="form-field" style="grid-template-columns: 1fr; gap: 6px;">
+          <p class="form-field form-field--stack">
             <label class="form-field__label" for="filter_job_ref">Position (Job Reference)</label>
             <select class="form-control" id="filter_job_ref" name="job_ref">
               <option value="">All positions</option>
@@ -163,7 +195,7 @@ require __DIR__ . '/header.php';
 <?php endforeach; ?>
             </select>
           </p>
-          <p class="form-field" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+          <p class="form-field form-field--two-col">
             <span>
               <label class="form-field__label" for="filter_first_name">First name</label>
               <input class="form-control" type="text" id="filter_first_name" name="first_name" value="<?= e($filter_first_name) ?>" placeholder="Any">
@@ -173,7 +205,7 @@ require __DIR__ . '/header.php';
               <input class="form-control" type="text" id="filter_last_name" name="last_name" value="<?= e($filter_last_name) ?>" placeholder="Any">
             </span>
           </p>
-          <p class="form-field" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+          <p class="form-field form-field--two-col">
             <span>
               <label class="form-field__label" for="sort_by">Sort by</label>
               <select class="form-control" id="sort_by" name="sort_by">
@@ -199,15 +231,15 @@ require __DIR__ . '/header.php';
 
       <section class="card" aria-labelledby="delete-title">
         <h2 class="card__title" id="delete-title">Delete EOIs by Job Reference</h2>
-        <p class="home-card__copy" style="margin-bottom: 16px;">Remove all submitted applications for a specific position reference number.</p>
-        <form method="post" action="manage.php?<?= e($current_query_string) ?>" onsubmit="return confirm('Delete ALL EOI records for the selected job reference?');">
+        <p class="home-card__copy manage-delete-copy">Remove all submitted applications for a specific position reference number.</p>
+        <form method="post" action="<?= e($post_action_url) ?>" onsubmit="return confirm('Delete ALL EOI records for the selected job reference?');">
           <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
           <input type="hidden" name="action" value="delete_by_job">
-          <p class="form-field" style="grid-template-columns: 1fr; gap: 6px;">
+          <p class="form-field form-field--stack">
             <label class="form-field__label" for="delete_job_ref">Job Reference</label>
             <select class="form-control" id="delete_job_ref" name="delete_job_ref" required>
               <option value="">Select job reference...</option>
-<?php foreach ($job_options as $ref => $title): ?>
+<?php foreach ($delete_job_options as $ref => $title): ?>
               <option value="<?= e($ref) ?>"><?= e($ref) ?> &ndash; <?= e($title) ?></option>
 <?php endforeach; ?>
             </select>
@@ -231,7 +263,8 @@ require __DIR__ . '/header.php';
               <th scope="col">Applicant</th>
               <th scope="col">Contact</th>
               <th scope="col">Address</th>
-              <th scope="col">Skills</th>
+              <th scope="col">Skills &amp; Notes</th>
+              <th scope="col">Submitted</th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -252,11 +285,15 @@ require __DIR__ . '/header.php';
               <td>
                 <?= $eoi['skills'] !== '' ? e($eoi['skills']) : '<em>None</em>' ?>
 <?php if ($eoi['other_skills'] !== ''): ?>
-                <br><small>Other: <?= e($eoi['other_skills']) ?></small>
+                <br><small><strong>Other:</strong> <?= e($eoi['other_skills']) ?></small>
+<?php endif; ?>
+<?php if ($eoi['comments'] !== ''): ?>
+                <br><small><strong>Notes:</strong> <?= e($eoi['comments']) ?></small>
 <?php endif; ?>
               </td>
+              <td><small><?= e($eoi['created_at']) ?></small></td>
               <td>
-                <form class="manage-inline-form" method="post" action="manage.php?<?= e($current_query_string) ?>">
+                <form class="manage-inline-form" method="post" action="<?= e($post_action_url) ?>">
                   <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
                   <input type="hidden" name="action" value="update_status">
                   <input type="hidden" name="eoi_number" value="<?= e((string) $eoi['EOInumber']) ?>">

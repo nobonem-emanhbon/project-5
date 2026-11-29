@@ -8,12 +8,12 @@ require_once __DIR__ . '/functions.php';
 require __DIR__ . '/header.php';
 ?>
 
-  <main class="home-main">
+  <main class="home-main" id="main-content">
     <section class="home-hero" id="hero" aria-labelledby="home-title">
       <div class="home-hero__copy">
         <p class="eyebrow">A better everyday starts here</p>
         <h1 class="home-hero__title" id="home-title">G05 Retail</h1>
-        <p class="home-hero__slogan">Good finds. Great people. Every day.</p>
+        <p class="home-hero__slogan" style="letter-spacing: -0.01em;">Good finds. Great people. Every day.</p>
         <p class="home-hero__description">We’re a neighborhood-minded retail store bringing useful products and thoughtful service together. Our team makes every visit welcoming, and we’re always looking for people who care about helping customers. Find your next opportunity and grow with us.</p>
       </div>
       <div class="home-hero__art">
@@ -53,8 +53,10 @@ require __DIR__ . '/header.php';
     <section class="card home-card" aria-labelledby="careers-title">
       <h2 class="card__title" id="careers-title">Join our team</h2>
       <p class="home-card__copy">Bring your curiosity, reliability, and care for customers. Explore our selection and take the first step towards a rewarding role at G05 Retail.</p>
-      <a class="button button--primary" href="jobs.php">Explore careers</a>
-      <a class="button button--primary" href="apply.php">Apply now</a>
+      <div class="home-card__actions">
+        <a class="button button--primary" href="jobs.php">Explore careers</a>
+        <a class="button button--secondary" href="apply.php">Apply now</a>
+      </div>
     </section>
 
     <form class="job-search card" id="search" role="search" action="jobs.php" method="get">
