@@ -32,7 +32,7 @@ require __DIR__ . '/header.php';
       <ul class="group-info">
         <li>Group 5 — G05 Retail
           <ul>
-            <li>Class Day &amp; Time: Wednesday, 2:30 PM – 4:30 PM</li>
+            <li>Class Day &amp; Time: Wednesday, 9:00 AM – 12:00 PM</li>
             <li>Project: G05 Digital Retail Recruitment Platform (Part 1 &amp; Part 2)</li>
           </ul>
         </li>
