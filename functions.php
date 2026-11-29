@@ -311,7 +311,7 @@ function create_about_table(mysqli $conn): void
             'Game developer', 'Energy drink', 1,
         ],
         [
-            'Nguyễn Đình An', '105500002', 'NguyenDinhAn.jpg',
+            'Nguyễn Đình An', '', 'NguyenDinhAn.jpg',
             "About page, benefits page",
             "Database-driven About page (aboutus.php), Benefits page (benefits.php), and HR manager login & management portal (login.php, manage.php)",
             'Không có gì quý hơn độc lập, tự do.',
@@ -319,7 +319,7 @@ function create_about_table(mysqli $conn): void
             'Game & Web developer', 'Mint candy', 2,
         ],
         [
-            'Lê Đắc Phúc', '105500003', 'Ledacphuc.jpg',
+            'Lê Đắc Phúc','' , 'Ledacphuc.jpg',
             "Apply page, final touches of the GUI",
             "Database-backed Apply page (apply.php), EOI table and server-side validation (process_eoi.php), and final GUI touches",
             'Học đi đôi với hành.',
