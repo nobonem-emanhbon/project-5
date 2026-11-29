@@ -94,11 +94,6 @@ require __DIR__ . '/header.php';
         </table>
       </div>
     </section>
-
-    <section class="card" aria-labelledby="acknowledgement-heading">
-      <h2 class="card__title" id="acknowledgement-heading">Acknowledgement of Country</h2>
-      <p>We respectfully acknowledge the Wurundjeri People of the Kulin Nation, who are the Traditional Owners of the land on which Swinburne&rsquo;s Australian campuses are located in Melbourne&rsquo;s east and outer-east, and pay our respect to their Elders past, present and emerging. We are honoured to recognise our connection to Wurundjeri Country, history, culture and spirituality through these locations, and strive to ensure that we operate in a manner that respects and honours the Elders and Ancestors of these lands. We also respectfully acknowledge Swinburne&rsquo;s Aboriginal and Torres Strait Islander staff, students, alumni, partners and visitors, and recognise the continuing sovereignties of all Aboriginal and Torres Strait Islander Nations.</p>
-    </section>
   </main>
 
 <?php require __DIR__ . '/footer.php'; ?>
