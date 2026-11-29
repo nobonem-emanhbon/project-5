@@ -84,7 +84,7 @@ require __DIR__ . '/header.php';
 ?>
         <section class="job-card card" id="job-<?= e($ref_id) ?>" aria-labelledby="job-title-<?= e($ref_id) ?>">
           <article class="job-card__article">
-            <img class="job-card__image" src="<?= e($job['image']) ?>" alt="<?= e($job['image_alt']) ?>" width="500" height="320" style="max-width: 100%; height: auto; border-radius: 8px; margin-bottom: 16px;">
+            <img class="job-card__image" src="<?= e(image_url($job['image'], $job['title'])) ?>" alt="<?= e($job['image_alt']) ?>" width="500" height="320" style="max-width: 100%; height: auto; border-radius: 8px; margin-bottom: 16px;">
             <div class="job-card__heading">
               <div class="job-card__badges">
                 <span class="badge badge--reference">Ref: <?= e($job['reference']) ?></span>

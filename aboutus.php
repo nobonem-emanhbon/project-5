@@ -45,7 +45,7 @@ require __DIR__ . '/header.php';
         <dl class="members">
 <?php foreach ($members as $member): ?>
           <dt class="profile-header">
-            <img src="<?= e($member['photo']) ?>" alt="<?= e($member['member_name']) ?>" class="profile-img">
+            <img src="<?= e(image_url($member['photo'], $member['member_name'])) ?>" alt="<?= e($member['member_name']) ?>" class="profile-img">
             <span class="profile-name"><?= e($member['member_name']) ?></span>
           </dt>
           <dd><strong>Part 1 Contribution:</strong> <?= e($member['part1_work']) ?></dd>

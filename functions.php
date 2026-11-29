@@ -24,6 +24,42 @@ function e($value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 }
 
+/**
+ * Work out a safe, working URL for an image whose file name is stored in the database or
+ * written in a page. Fixes the usual reasons an image "does not appear":
+ *   - the stored value has a folder or a leading slash/backslash (e.g. "images/cashier.jpg"),
+ *   - the letter case differs from the real file (works on Windows/XAMPP, breaks on Linux/GitHub),
+ *   - the file name has spaces or non-ASCII characters that are not URL-encoded,
+ *   - the file is missing altogether (a plain placeholder is shown instead of a broken icon).
+ * Images live in the same folder as the PHP pages.
+ */
+function image_url(string $stored, string $label = 'Image'): string
+{
+    $name = basename(str_replace('\\', '/', trim($stored)));
+    $dir  = __DIR__ . DIRECTORY_SEPARATOR;
+
+    if ($name !== '' && is_file($dir . $name)) {
+        return rawurlencode($name);
+    }
+
+    // Same file with different letter case (e.g. "Ledacphuc.jpg" vs "ledacphuc.JPG").
+    if ($name !== '') {
+        foreach (scandir(__DIR__) ?: [] as $file) {
+            if (strcasecmp($file, $name) === 0 && is_file($dir . $file)) {
+                return rawurlencode($file);
+            }
+        }
+    }
+
+    // Still not found: an inline placeholder, so the page keeps its layout.
+    $text = htmlspecialchars($label, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $svg  = '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="320" viewBox="0 0 500 320">'
+          . '<rect width="500" height="320" fill="#EAF3FB"/>'
+          . '<text x="250" y="165" font-family="Arial,sans-serif" font-size="20" fill="#555" text-anchor="middle">'
+          . $text . '</text></svg>';
+    return 'data:image/svg+xml;base64,' . base64_encode($svg);
+}
+
 /** Trim and strip slashes. Used first so validation looks at what the person actually typed. */
 function tidy_input($value): string
 {

@@ -4,6 +4,7 @@ $page_title       = 'G05 Retail | Everyday shopping, made better';
 $page_description = 'Shop thoughtfully at G05 Retail and explore careers built around great customer service.';
 $active_page      = 'home';
 
+require_once __DIR__ . '/functions.php';
 require __DIR__ . '/header.php';
 ?>
 
@@ -45,7 +46,7 @@ require __DIR__ . '/header.php';
         <p class="home-card__copy">We believe the best retail experiences are built by helpful people, quality essentials, and a store that feels easy to explore. At G05 Retail, every team member plays a part in making customers feel valued.</p>
       </div>
       <div class="home-card__image">
-        <img src="Illustration-people-shop.jpg" alt="Retail Illustration">
+        <img src="<?= e(image_url('Illustration-people-shop.jpg', 'Retail Illustration')) ?>" alt="Retail Illustration" width="700" height="400">
       </div>
     </section>
 
