@@ -285,7 +285,7 @@ function create_about_table(mysqli $conn): void
         $conn->query("ALTER TABLE about ADD COLUMN student_id VARCHAR(20) NOT NULL DEFAULT '' AFTER member_name");
         $default_ids = [
             'Cù Nguyễn Huy Minh' => '106721899',
-            'Nguyễn Đình An'     => '105500002',
+            'Nguyễn Đình An'     => '106721446',
             'Lê Đắc Phúc'        => '105500003',
         ];
         $upd = $conn->prepare("UPDATE about SET student_id = ? WHERE member_name = ? AND student_id = ''");
