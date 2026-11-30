@@ -296,6 +296,11 @@ function create_about_table(mysqli $conn): void
         $upd->close();
     }
 
+    // Correct the previously wrong ID in databases that already contain it.
+    $fix = $conn->prepare("UPDATE about SET student_id = '106721446' WHERE member_name = 'Nguyễn Đình An' AND student_id = '105500002'");
+    $fix->execute();
+    $fix->close();
+
     $count = $conn->query('SELECT COUNT(*) AS total FROM about')->fetch_assoc();
     if ((int) $count['total'] > 0) {
         return;
