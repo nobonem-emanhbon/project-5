@@ -303,8 +303,8 @@ function create_about_table(mysqli $conn): void
 
     $fix_minh = $conn->prepare(
         "UPDATE about
-         SET part1_work = 'Team leader, Index page, Job page, layout, and final GUI touches',
-             part2_work = 'Team leader, shared PHP templates (header.php, footer.php), database-driven Index & Jobs pages with search, EOI table & server-side validation (process_eoi.php), and final GUI touches'
+         SET part1_work = 'Index page, Job page, layout, and final GUI touches',
+             part2_work = 'Shared PHP templates (header.php, footer.php), database-driven Index & Jobs pages with search, EOI table & server-side validation (process_eoi.php), and final GUI touches'
          WHERE member_name = 'Cù Nguyễn Huy Minh'"
     );
     $fix_minh->execute();
@@ -327,8 +327,8 @@ function create_about_table(mysqli $conn): void
     $members = [
         [
             'Cù Nguyễn Huy Minh', '106721899', 'CuNguyenHuyMinh.jpg',
-            "Team leader, Index page, Job page, layout, and final GUI touches",
-            "Team leader, shared PHP templates (header.php, footer.php), database-driven Index & Jobs pages with search, EOI table & server-side validation (process_eoi.php), and final GUI touches",
+            "Index page, Job page, layout, and final GUI touches",
+            "Shared PHP templates (header.php, footer.php), database-driven Index & Jobs pages with search, EOI table & server-side validation (process_eoi.php), and final GUI touches",
             'Một cây làm chẳng nên non, ba cây chụm lại nên hòn núi cao.',
             'One tree alone cannot make a hill, but three trees together make a high mountain.',
             'Game developer', 'Energy drink', 1,
