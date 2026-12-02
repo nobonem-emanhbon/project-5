@@ -286,7 +286,7 @@ function create_about_table(mysqli $conn): void
         $default_ids = [
             'Cù Nguyễn Huy Minh' => '106721899',
             'Nguyễn Đình An'     => '106721446',
-            'Lê Đắc Phúc'        => '105500003',
+            'Lê Đắc Phúc'        => '106910325',
         ];
         $upd = $conn->prepare("UPDATE about SET student_id = ? WHERE member_name = ? AND student_id = ''");
         foreach ($default_ids as $m_name => $m_id) {
@@ -312,7 +312,8 @@ function create_about_table(mysqli $conn): void
 
     $fix_phuc = $conn->prepare(
         "UPDATE about
-         SET part1_work = 'Apply form',
+         SET student_id = '106910325',
+             part1_work = 'Apply form',
              part2_work = 'Apply form (apply.php)'
          WHERE member_name = 'Lê Đắc Phúc'"
     );
@@ -342,7 +343,7 @@ function create_about_table(mysqli $conn): void
             'Game & Web developer', 'Mint candy', 2,
         ],
         [
-            'Lê Đắc Phúc', '', 'Ledacphuc.jpg',
+            'Lê Đắc Phúc', '106910325', 'Ledacphuc.jpg',
             "Apply form",
             "Apply form (apply.php)",
             'Học đi đôi với hành.',
