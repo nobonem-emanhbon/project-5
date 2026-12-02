@@ -296,10 +296,28 @@ function create_about_table(mysqli $conn): void
         $upd->close();
     }
 
-    // Correct the previously wrong ID in databases that already contain it.
+    // Correct previously seeded ID and member contributions in existing databases.
     $fix = $conn->prepare("UPDATE about SET student_id = '106721446' WHERE member_name = 'Nguyễn Đình An' AND student_id = '105500002'");
     $fix->execute();
     $fix->close();
+
+    $fix_minh = $conn->prepare(
+        "UPDATE about
+         SET part1_work = 'Team leader, Index page, Job page, layout, and final GUI touches',
+             part2_work = 'Team leader, shared PHP templates (header.php, footer.php), database-driven Index & Jobs pages with search, EOI table & server-side validation (process_eoi.php), and final GUI touches'
+         WHERE member_name = 'Cù Nguyễn Huy Minh'"
+    );
+    $fix_minh->execute();
+    $fix_minh->close();
+
+    $fix_phuc = $conn->prepare(
+        "UPDATE about
+         SET part1_work = 'Apply form',
+             part2_work = 'Apply form (apply.php)'
+         WHERE member_name = 'Lê Đắc Phúc'"
+    );
+    $fix_phuc->execute();
+    $fix_phuc->close();
 
     $count = $conn->query('SELECT COUNT(*) AS total FROM about')->fetch_assoc();
     if ((int) $count['total'] > 0) {
@@ -309,8 +327,8 @@ function create_about_table(mysqli $conn): void
     $members = [
         [
             'Cù Nguyễn Huy Minh', '106721899', 'CuNguyenHuyMinh.jpg',
-            "Team leader, Index page, job page and Layout",
-            "Team leader, shared PHP templates (header.php, footer.php), and database-driven Index & Jobs pages with search",
+            "Team leader, Index page, Job page, layout, and final GUI touches",
+            "Team leader, shared PHP templates (header.php, footer.php), database-driven Index & Jobs pages with search, EOI table & server-side validation (process_eoi.php), and final GUI touches",
             'Một cây làm chẳng nên non, ba cây chụm lại nên hòn núi cao.',
             'One tree alone cannot make a hill, but three trees together make a high mountain.',
             'Game developer', 'Energy drink', 1,
@@ -324,9 +342,9 @@ function create_about_table(mysqli $conn): void
             'Game & Web developer', 'Mint candy', 2,
         ],
         [
-            'Lê Đắc Phúc','' , 'Ledacphuc.jpg',
-            "Apply page, final touches of the GUI",
-            "Database-backed Apply page (apply.php), EOI table and server-side validation (process_eoi.php), and final GUI touches",
+            'Lê Đắc Phúc', '', 'Ledacphuc.jpg',
+            "Apply form",
+            "Apply form (apply.php)",
             'Học đi đôi với hành.',
             'Learning goes hand in hand with practice.',
             'Data scientist', 'Water', 3,

@@ -3,9 +3,9 @@
 Group 5 dynamic recruitment web application built with modular PHP and MySQL (XAMPP / MariaDB).
 
 ## Group Members & Contributions
-- **Cù Nguyễn Huy Minh** — Team leader; modular PHP templates (`header.php`, `footer.php`), `index.php`, and database-driven `jobs.php` with search.
+- **Cù Nguyễn Huy Minh** — Team leader; modular PHP templates (`header.php`, `footer.php`), `index.php`, database-driven `jobs.php` with search, `eoi` table & server-side validation (`process_eoi.php`), and final GUI polish.
 - **Nguyễn Đình An** — Database-driven `aboutus.php`, `benefits.php`, and HR manager authentication & management portal (`login.php`, `logout.php`, `manage.php`).
-- **Lê Đắc Phúc** — Database-backed `apply.php`, `eoi` table, server-side validation & sanitisation (`process_eoi.php`), and final GUI polish.
+- **Lê Đắc Phúc** — Apply form (`apply.php`).
 
 ## Local Setup (XAMPP)
 1. Start **Apache** and **MySQL** in XAMPP Control Panel.
